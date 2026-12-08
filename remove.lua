@@ -1,74 +1,44 @@
-
 local Workspace = game:GetService("Workspace")
+local map = Workspace:WaitForChild("Map")
 
-local function IsCharacterOrNPC(object)
-    local current = object
+-- true: xóa hẳn | false: chỉ ẩn (vẫn giữ va chạm, đứng được trên đảo)
+local DESTROY = true
 
-    while current and current ~= Workspace do
-        if current:IsA("Model")
-            and current:FindFirstChildOfClass("Humanoid") then
-            return true
-        end
-
-        current = current.Parent
-    end
-
-    return false
+local function isWater(obj)
+    return obj.Name:lower():find("water") ~= nil
 end
 
-local EffectClasses = {
-    ParticleEmitter = true,
-    Trail = true,
-    Beam = true,
-    Fire = true,
-    Smoke = true,
-    Sparkles = true,
-    Highlight = true,
-    PointLight = true,
-    SpotLight = true,
-    SurfaceLight = true,
-    Explosion = true,
-    BloomEffect = true,
-    BlurEffect = true,
-    ColorCorrectionEffect = true,
-    DepthOfFieldEffect = true,
-    SunRaysEffect = true,
-}
-
-local function RemoveEffect(object)
-    if IsCharacterOrNPC(object) then
-        return
+local function hide(obj)
+    if obj:IsA("BasePart") then
+        obj.Transparency = 1
+        obj.CastShadow = false
+    elseif obj:IsA("Decal") or obj:IsA("Texture") then
+        obj:Destroy()
+    elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail")
+        or obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Sparkles") then
+        obj.Enabled = false
     end
+end
 
-    if EffectClasses[object.ClassName] then
-        if object:IsA("PostEffect") then
-            object.Enabled = false
-        elseif object:IsA("Explosion") then
-            object.Visible = false
-        else
-            object.Enabled = false
+local function process(obj)
+    if isWater(obj) then return end -- giữ lại biển
+    if DESTROY then
+        obj:Destroy()
+    else
+        hide(obj)
+        for _, d in ipairs(obj:GetDescendants()) do
+            pcall(hide, d)
         end
     end
 end
 
-local function RemoveMap(object)
-    if IsCharacterOrNPC(object) then
-        return
-    end
-
-    if object:IsA("BasePart") then
-        object.LocalTransparencyModifier = 1
-    end
-
-    RemoveEffect(object)
+-- Xử lý map hiện có
+for _, child in ipairs(map:GetChildren()) do
+    pcall(process, child)
 end
 
-for _, object in ipairs(Workspace:GetDescendants()) do
-    RemoveMap(object)
-end
-
-Workspace.DescendantAdded:Connect(function(object)
-    task.defer(RemoveMap, object)
+-- Xử lý các phần map được load thêm khi di chuyển giữa các đảo
+map.ChildAdded:Connect(function(child)
+    task.wait()
+    pcall(process, child)
 end)
-
-print("FULL REMOVE MAP + EFFECTS: ON")
