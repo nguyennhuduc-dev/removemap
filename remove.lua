@@ -9,6 +9,7 @@ do
 
     local ONLY_ME = false
     local REMOVE_FACE = true
+    local INTERVAL = 0.5
     local GRAY = Color3.fromRGB(128, 128, 128)
 
     local KEEP_ACCESSORIES = {
@@ -20,7 +21,8 @@ do
         return acc.AccessoryType == Enum.AccessoryType.Unknown
     end
 
-    local function setGray(char)
+    local function grayChar(char)
+        -- BodyColors
         local bc = char:FindFirstChildOfClass("BodyColors")
         if not bc then
             bc = Instance.new("BodyColors")
@@ -32,55 +34,53 @@ do
         bc.RightArmColor3 = GRAY
         bc.LeftLegColor3 = GRAY
         bc.RightLegColor3 = GRAY
-    end
 
-    local function processChar(obj)
-        if obj:IsA("Tool") then return end
-
-        if obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic")
-            or obj:IsA("CharacterMesh") then
-            obj:Destroy()
-        elseif obj:IsA("Accessory") then
-            if not isGameAccessory(obj) then
-                obj:Destroy()
-            end
-        elseif obj:IsA("BodyColors") then
-            setGray(obj.Parent)
-        elseif obj:IsA("BasePart") then
-            obj.Color = GRAY
-            obj.Material = Enum.Material.SmoothPlastic
-        end
-    end
-
-    local function cleanCharacter(char)
-        task.wait(0.5)
-
-        setGray(char)
         for _, child in ipairs(char:GetChildren()) do
-            pcall(processChar, child)
-        end
-
-        if REMOVE_FACE then
-            local head = char:FindFirstChild("Head")
-            if head then
-                for _, d in ipairs(head:GetChildren()) do
-                    if d:IsA("Decal") then d:Destroy() end
+            if child:IsA("Tool") then
+                -- giữ nguyên vũ khí, trái ác quỷ
+            elseif child:IsA("Shirt") or child:IsA("Pants")
+                or child:IsA("ShirtGraphic") or child:IsA("CharacterMesh") then
+                child:Destroy()
+            elseif child:IsA("Accessory") then
+                if not isGameAccessory(child) then
+                    child:Destroy()
+                end
+            elseif child:IsA("BasePart") then
+                if child.Color ~= GRAY then child.Color = GRAY end
+                if child.Material ~= Enum.Material.SmoothPlastic then
+                    child.Material = Enum.Material.SmoothPlastic
+                end
+                if child:IsA("MeshPart") and child.TextureID ~= "" then
+                    child.TextureID = ""
+                end
+                for _, d in ipairs(child:GetChildren()) do
+                    if d:IsA("SurfaceAppearance") or d:IsA("Texture") then
+                        d:Destroy()
+                    elseif REMOVE_FACE and child.Name == "Head" and d:IsA("Decal") then
+                        d:Destroy()
+                    end
                 end
             end
         end
+    end
 
-        char.ChildAdded:Connect(function(child)
-            task.wait()
-            pcall(processChar, child)
-        end)
+    local function watch(char)
+        task.wait(0.5)
+        while char and char.Parent do
+            local ok, err = pcall(grayChar, char)
+            if not ok then warn("[Gray] " .. tostring(err)) end
+            task.wait(INTERVAL)
+        end
     end
 
     local function setupPlayer(plr)
         if ONLY_ME and plr ~= LocalPlayer then return end
         if plr.Character then
-            task.spawn(cleanCharacter, plr.Character)
+            task.spawn(watch, plr.Character)
         end
-        plr.CharacterAdded:Connect(cleanCharacter)
+        plr.CharacterAdded:Connect(function(char)
+            task.spawn(watch, char)
+        end)
     end
 
     for _, plr in ipairs(Players:GetPlayers()) do
@@ -88,7 +88,6 @@ do
     end
     Players.PlayerAdded:Connect(setupPlayer)
 end
-
 --------------------------------------------------
 -- PHẦN 2: XÓA MAP (giữ lại biển)
 --------------------------------------------------
